@@ -1,0 +1,78 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name='robots' content='noindex,nofollow'>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Wereldkaart AI-onderwijsdigest</title>
+<style>
+html,body{margin:0;height:100%;background:#000;color:#eee;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#bol{position:absolute;inset:0}
+#balk{position:absolute;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;
+ background:linear-gradient(#000c,#0000);z-index:2}
+#balk h1{font-size:1.05rem;margin:0 12px 0 0}#balk a{color:#9cc3ff}
+.knop{font:inherit;font-size:.85rem;padding:4px 10px;border-radius:99px;border:1px solid #556;background:#1b1f2acc;color:#eee;cursor:pointer}
+.knop.aan{background:#2457c5;border-color:#2457c5}
+.laag{display:inline-flex;align-items:center;gap:5px;font-size:.85rem;cursor:pointer}
+.stip{width:11px;height:11px;border-radius:50%;display:inline-block}
+#paneel{position:absolute;top:0;right:0;bottom:0;width:min(420px,100%);background:#12151cf2;z-index:3;overflow:auto;
+ padding:16px 18px 40px;box-sizing:border-box;transform:translateX(105%);transition:transform .25s}
+#paneel.open{transform:none}#paneel h2{margin:0 0 4px;font-size:1.2rem}#paneel .sluit{float:right}
+#paneel ul{padding-left:18px}#paneel li{margin-bottom:12px}#paneel li a{color:#9cc3ff;font-weight:600}
+#paneel .m{font-size:.8rem;color:#aab}#paneel .c{font-size:.78rem;color:#ffcc66}
+#telling{position:absolute;left:14px;bottom:12px;font-size:.82rem;color:#bbc;z-index:2;max-width:70%}
+@media (max-width:600px){#paneel{top:auto;height:62%;width:100%;transform:translateY(105%)}#paneel.open{transform:none}}
+</style></head><body>
+<div id="bol"></div>
+<div id="balk"><h1>AI in het hoger onderwijs: de wereld</h1>
+ <button class="knop" data-p="7">Week</button><button class="knop" data-p="31">Maand</button>
+ <button class="knop aan" data-p="0">Alles</button><span id="lagen"></span>
+ <a href="index.html">Digest</a><a href="wereld.kml" download>Google Earth (.kml)</a></div>
+<div id="paneel"><button class="knop sluit" id="sluit">Sluiten</button><div id="inhoud"></div></div>
+<div id="telling"></div>
+<script src="wereld/globe.gl.min.js"></script>
+<script src="wereld-data.js"></script>
+<script>
+(function(){
+ var D=window.WERELD||{lagen:[]}, periode=0, uit={};
+ var e=function(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML;};
+ var bol=Globe()(document.getElementById('bol'))
+  .globeImageUrl('wereld/earth-blue-marble.jpg').bumpImageUrl('wereld/earth-topology.png')
+  .backgroundImageUrl('wereld/night-sky.png')
+  .pointLat('lat').pointLng('lng').pointColor('kleur').pointAltitude(function(p){return 0.03+0.025*Math.sqrt(p.n);})
+  .pointRadius(function(p){return 0.45+0.35*Math.sqrt(p.n);}).pointResolution(16)
+  .pointLabel(function(p){return '<div style="background:#000c;padding:4px 8px;border-radius:6px">'+e(p.land)+': '+p.n+' bericht'+(p.n>1?'en':'')+' ('+e(p.laag)+')</div>';})
+  .onPointClick(toon);
+ bol.controls().autoRotate=true; bol.controls().autoRotateSpeed=0.35; window.BOL=bol;
+ bol.pointOfView({lat:30,lng:10,altitude:2.3});
+ function pasGrootte(){bol.width(window.innerWidth).height(window.innerHeight);} window.onresize=pasGrootte; pasGrootte();
+ var grens=function(){if(!periode)return '';var d=new Date(Date.now()-periode*864e5);return d.toISOString().slice(0,10);};
+ function punten(){
+  var g=grens(), lijst=[], totaal=0;
+  D.lagen.forEach(function(l,li){
+   if(uit[l.id])return; var per={};
+   l.artikels.forEach(function(a){ if(g&&a.datum&&a.datum<g)return; if(g&&!a.datum&&l.id!=='digest')return;
+     (per[a.land]=per[a.land]||[]).push(a); totaal++; });
+   Object.keys(per).forEach(function(land){var arts=per[land];
+     lijst.push({land:land,lat:arts[0].lat,lng:arts[0].lng+li*1.6,n:arts.length,kleur:l.kleur,laag:l.naam,arts:arts});});
+  });
+  bol.pointsData(lijst);
+  document.getElementById('telling').textContent=totaal+' berichten in '+new Set(lijst.map(function(p){return p.land;})).size+
+   ' landen. Klik op een bolletje voor de koppen. Grootte = aantal berichten.';
+ }
+ function toon(p){
+  bol.controls().autoRotate=false;
+  var h='<h2>'+e(p.land)+'</h2><div class="m">'+e(p.laag)+' &middot; '+p.n+' bericht'+(p.n>1?'en':'')+'</div><ul>';
+  p.arts.slice().sort(function(a,b){return (b.datum||'').localeCompare(a.datum||'');}).forEach(function(a){
+   h+='<li><a href="'+e(a.link)+'" target="_blank" rel="noopener">'+e(a.titel)+'</a><div class="m">'+e(a.bron)+(a.datum?' &middot; '+e(a.datum):'')+'</div>'+
+     (a.tekst?'<div>'+e(a.tekst)+'</div>':'')+(a.criteria&&a.criteria.length?'<div class="c">Boeklens: '+e(a.criteria.join(', '))+'</div>':'')+'</li>';});
+  document.getElementById('inhoud').innerHTML=h+'</ul>';
+  document.getElementById('paneel').classList.add('open');
+  bol.pointOfView({lat:p.lat,lng:p.lng,altitude:1.6},800);
+ }
+ document.getElementById('sluit').onclick=function(){document.getElementById('paneel').classList.remove('open');bol.controls().autoRotate=true;};
+ document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){
+  document.querySelectorAll('[data-p]').forEach(function(x){x.classList.remove('aan');});b.classList.add('aan');
+  periode=+b.dataset.p; punten();};});
+ var lg=document.getElementById('lagen');
+ D.lagen.forEach(function(l){var s=document.createElement('label');s.className='laag';
+  s.innerHTML='<input type="checkbox" checked><span class="stip" style="background:'+l.kleur+'"></span>'+e(l.naam)+' ('+l.artikels.length+')';
+  s.querySelector('input').onchange=function(){uit[l.id]=!this.checked;punten();}; lg.appendChild(s);});
+ punten();
+})();
+</script></body></html>
